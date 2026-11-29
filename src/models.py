@@ -1,3 +1,4 @@
+
 import json
 from typing import Any, Dict, List
 
@@ -10,7 +11,7 @@ class Product:
     ):
         self.name = name
         self.description = description
-        self.__price = price  # Приватный атрибут
+        self.__price = price
         self.quantity = quantity
 
     def __str__(self) -> str:
@@ -21,7 +22,10 @@ class Product:
         )
 
     def __add__(self, other: "Product") -> float:
-        """Возвращает общую стоимость двух товаров на складе."""
+        """Возвращает общую стоимость товаров одинакового класса."""
+        if type(self) is not type(other):
+            raise TypeError("Нельзя складывать товары разных классов")
+
         return (
             self.price * self.quantity
             + other.price * other.quantity
@@ -76,6 +80,48 @@ class Product:
         )
 
 
+class Smartphone(Product):
+    """Класс для описания смартфона."""
+
+    def __init__(
+        self,
+        name: str,
+        description: str,
+        price: float,
+        quantity: int,
+        efficiency: float,
+        model: str,
+        memory: int,
+        color: str,
+    ) -> None:
+        super().__init__(name, description, price, quantity)
+
+        self.efficiency = efficiency
+        self.model = model
+        self.memory = memory
+        self.color = color
+
+
+class LawnGrass(Product):
+    """Класс для описания газонной травы."""
+
+    def __init__(
+        self,
+        name: str,
+        description: str,
+        price: float,
+        quantity: int,
+        country: str,
+        germination_period: str,
+        color: str,
+    ) -> None:
+        super().__init__(name, description, price, quantity)
+
+        self.country = country
+        self.germination_period = germination_period
+        self.color = color
+
+
 class Category:
     """Класс для описания категории товаров."""
 
@@ -87,7 +133,7 @@ class Category:
     ):
         self.name = name
         self.description = description
-        self.__products = products  # Приватный атрибут
+        self.__products = products
 
         Category.category_count += 1
         Category.product_count += len(products)
@@ -105,7 +151,12 @@ class Category:
         )
 
     def add_product(self, product: Product) -> None:
-        """Добавляет продукт в категорию."""
+        """Добавляет в категорию только товары и их наследников."""
+        if not isinstance(product, Product):
+            raise TypeError(
+                "Можно добавлять только объекты класса Product"
+            )
+
         self.__products.append(product)
         Category.product_count += 1
 
