@@ -1,9 +1,55 @@
 
 import json
+from abc import ABC, abstractmethod
 from typing import Any, Dict, List
 
 
-class Product:
+class BaseProduct(ABC):
+    """Абстрактный базовый класс для всех товаров."""
+
+    @abstractmethod
+    def __str__(self) -> str:
+        """Возвращает строковое представление товара."""
+        raise NotImplementedError
+
+    @abstractmethod
+    def __add__(self, other: "BaseProduct") -> float:
+        """Возвращает общую стоимость товаров."""
+        raise NotImplementedError
+
+
+class CreationLogMixin:
+    """Выводит информацию о созданном объекте."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        print(repr(self))
+
+    def __repr__(self) -> str:
+        """Возвращает название класса и параметры объекта."""
+        arguments = [
+            self.name,
+            self.description,
+            self.price,
+            self.quantity,
+        ]
+
+        common_attributes = {
+            "name",
+            "description",
+            "_Product__price",
+            "quantity",
+        }
+
+        for attribute, value in vars(self).items():
+            if attribute not in common_attributes:
+                arguments.append(value)
+
+        arguments_string = ", ".join(repr(arg) for arg in arguments)
+        return f"{type(self).__name__}({arguments_string})"
+
+
+class Product(CreationLogMixin, BaseProduct):
     """Класс для описания товара в магазине."""
 
     def __init__(
@@ -13,6 +59,8 @@ class Product:
         self.description = description
         self.__price = price
         self.quantity = quantity
+
+        super().__init__()
 
     def __str__(self) -> str:
         """Возвращает строковое представление товара."""
@@ -43,7 +91,6 @@ class Product:
             print("Цена не должна быть нулевая или отрицательная")
             return
 
-        # Подтверждение при понижении цены
         if new_price < self.__price:
             confirm = input(
                 "Вы уверены, что хотите понизить цену? (y/n): "
@@ -60,8 +107,6 @@ class Product:
         existing_products: List["Product"] = None,
     ) -> "Product":
         """Класс-метод для создания товара из словаря."""
-
-        # Проверка на дубликаты
         if existing_products:
             for prod in existing_products:
                 if prod.name == product_data["name"]:
@@ -94,12 +139,12 @@ class Smartphone(Product):
         memory: int,
         color: str,
     ) -> None:
-        super().__init__(name, description, price, quantity)
-
         self.efficiency = efficiency
         self.model = model
         self.memory = memory
         self.color = color
+
+        super().__init__(name, description, price, quantity)
 
 
 class LawnGrass(Product):
@@ -115,14 +160,30 @@ class LawnGrass(Product):
         germination_period: str,
         color: str,
     ) -> None:
-        super().__init__(name, description, price, quantity)
-
         self.country = country
         self.germination_period = germination_period
         self.color = color
 
+        super().__init__(name, description, price, quantity)
 
-class Category:
+
+class BaseProductStorage(ABC):
+    """Общий абстрактный класс для категорий и заказов."""
+
+    @property
+    @abstractmethod
+    def total_quantity(self) -> int:
+        """Возвращает общее количество единиц товаров."""
+        raise NotImplementedError
+
+    @property
+    @abstractmethod
+    def total_cost(self) -> float:
+        """Возвращает общую стоимость товаров."""
+        raise NotImplementedError
+
+
+class Category(BaseProductStorage):
     """Класс для описания категории товаров."""
 
     category_count = 0
@@ -140,14 +201,22 @@ class Category:
 
     def __str__(self) -> str:
         """Возвращает строковое представление категории."""
-        total_quantity = 0
-
-        for product in self.__products:
-            total_quantity += product.quantity
-
         return (
             f"{self.name}, количество продуктов: "
-            f"{total_quantity} шт."
+            f"{self.total_quantity} шт."
+        )
+
+    @property
+    def total_quantity(self) -> int:
+        """Возвращает количество единиц товаров в категории."""
+        return sum(product.quantity for product in self.__products)
+
+    @property
+    def total_cost(self) -> float:
+        """Возвращает стоимость всех товаров в категории."""
+        return sum(
+            product.price * product.quantity
+            for product in self.__products
         )
 
     def add_product(self, product: Product) -> None:
@@ -175,6 +244,46 @@ class Category:
         return result
 
 
+class Order(BaseProductStorage):
+    """Класс заказа, содержащего один товар."""
+
+    def __init__(self, product: Product, quantity: int) -> None:
+        if not isinstance(product, Product):
+            raise TypeError(
+                "В заказ можно добавить только объект Product"
+            )
+
+        if (
+            not isinstance(quantity, int)
+            or isinstance(quantity, bool)
+            or quantity <= 0
+        ):
+            raise ValueError(
+                "Количество товара должно быть положительным целым числом"
+            )
+
+        self.product = product
+        self.quantity = quantity
+
+    @property
+    def total_quantity(self) -> int:
+        """Возвращает количество купленного товара."""
+        return self.quantity
+
+    @property
+    def total_cost(self) -> float:
+        """Рассчитывает итоговую стоимость заказа."""
+        return self.product.price * self.quantity
+
+    def __str__(self) -> str:
+        """Возвращает информацию о заказе."""
+        return (
+            f"Заказ: {self.product.name}, "
+            f"количество: {self.quantity} шт., "
+            f"стоимость: {self.total_cost} руб."
+        )
+
+
 class CategoryIterator:
     """Итератор для перебора товаров категории."""
 
@@ -194,7 +303,6 @@ class CategoryIterator:
 
         product = self.products[self.index]
         self.index += 1
-
         return product
 
 
