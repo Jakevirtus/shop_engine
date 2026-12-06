@@ -1,4 +1,3 @@
-
 from src.models import (
     BaseProduct,
     BaseProductStorage,
@@ -7,9 +6,18 @@ from src.models import (
     Order,
     Product,
     Smartphone,
+    ZeroQuantityError,
 )
 
 if __name__ == "__main__":
+    # Проверка исключения при создании товара с нулевым количеством
+    try:
+        Product("Бракованный товар", "Неверное количество", 1000.0, 0)
+    except ValueError as error:
+        print(f"Возникла ошибка ValueError: {error}")
+    else:
+        print("Не возникла ошибка ValueError")
+
     # Создание обычных товаров
     product1 = Product(
         "Samsung Galaxy S23 Ultra",
@@ -261,3 +269,33 @@ if __name__ == "__main__":
         print("Возникла ошибка ValueError при создании заказа")
     else:
         print("Не возникла ошибка ValueError при создании заказа")
+
+    # Проверка средней цены товаров
+    print("\nСредняя цена товаров:")
+    print(category1.middle_price())
+
+    category_empty = Category("Пустая категория", "Без товаров", [])
+    print(category_empty.middle_price())
+
+    # Проверка пользовательского исключения
+    print("\nПроверка добавления товара с нулевым количеством:")
+    unavailable_product = Product("Нет в наличии", "Описание", 1000.0, 1)
+    unavailable_product.quantity = 0
+
+    try:
+        category_empty.add_product(unavailable_product)
+    except ZeroQuantityError:
+        pass
+
+    try:
+        Order(unavailable_product, 1)
+    except ZeroQuantityError:
+        pass
+
+    try:
+        Order(product1, 0)
+    except ZeroQuantityError:
+        pass
+
+    category_empty.add_product(product1)
+    Order(product1, 1)

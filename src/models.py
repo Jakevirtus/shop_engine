@@ -1,7 +1,10 @@
-
 import json
 from abc import ABC, abstractmethod
 from typing import Any, Dict, List
+
+
+class ZeroQuantityError(ValueError):
+    """Ошибка добавления товара с нулевым количеством."""
 
 
 class BaseProduct(ABC):
@@ -55,6 +58,11 @@ class Product(CreationLogMixin, BaseProduct):
     def __init__(
         self, name: str, description: str, price: float, quantity: int
     ):
+        if quantity == 0:
+            raise ValueError(
+                "Товар с нулевым количеством не может быть добавлен"
+            )
+
         self.name = name
         self.description = description
         self.__price = price
@@ -221,13 +229,33 @@ class Category(BaseProductStorage):
 
     def add_product(self, product: Product) -> None:
         """Добавляет в категорию только товары и их наследников."""
-        if not isinstance(product, Product):
-            raise TypeError(
-                "Можно добавлять только объекты класса Product"
-            )
+        try:
+            if not isinstance(product, Product):
+                raise TypeError(
+                    "Можно добавлять только объекты класса Product"
+                )
+            if product.quantity == 0:
+                raise ZeroQuantityError(
+                    "Товар с нулевым количеством не может быть добавлен"
+                )
+            self.__products.append(product)
+            Category.product_count += 1
+        except ZeroQuantityError as error:
+            print(error)
+            raise
+        else:
+            print("Товар добавлен")
+        finally:
+            print("Обработка добавления товара завершена")
 
-        self.__products.append(product)
-        Category.product_count += 1
+    def middle_price(self) -> float:
+        """Возвращает среднюю цену товаров без учёта их количества."""
+        try:
+            return sum(product.price for product in self.__products) / len(
+                self.__products
+            )
+        except ZeroDivisionError:
+            return 0
 
     def get_products(self) -> List[Product]:
         """Возвращает копию списка товаров категории."""
@@ -248,22 +276,37 @@ class Order(BaseProductStorage):
     """Класс заказа, содержащего один товар."""
 
     def __init__(self, product: Product, quantity: int) -> None:
-        if not isinstance(product, Product):
-            raise TypeError(
-                "В заказ можно добавить только объект Product"
-            )
+        try:
+            if not isinstance(product, Product):
+                raise TypeError(
+                    "В заказ можно добавить только объект Product"
+                )
 
-        if (
-            not isinstance(quantity, int)
-            or isinstance(quantity, bool)
-            or quantity <= 0
-        ):
-            raise ValueError(
-                "Количество товара должно быть положительным целым числом"
-            )
+            if product.quantity == 0 or (
+                type(quantity) is int and quantity == 0
+            ):
+                raise ZeroQuantityError(
+                    "Товар с нулевым количеством не может быть добавлен"
+                )
 
-        self.product = product
-        self.quantity = quantity
+            if (
+                not isinstance(quantity, int)
+                or isinstance(quantity, bool)
+                or quantity <= 0
+            ):
+                raise ValueError(
+                    "Количество товара должно быть положительным целым числом"
+                )
+
+            self.product = product
+            self.quantity = quantity
+        except ZeroQuantityError as error:
+            print(error)
+            raise
+        else:
+            print("Товар добавлен")
+        finally:
+            print("Обработка добавления товара завершена")
 
     @property
     def total_quantity(self) -> int:
